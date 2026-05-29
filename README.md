@@ -75,27 +75,33 @@ the foundation everything else builds on.
 
 ## 3. Prerequisites
 
+- **uv** (Python package/venv manager) — install from
+  https://docs.astral.sh/uv/getting-started/installation/ then `uv --version`
 - **Docker Desktop** (for the MinIO + Trino + catalog stack) — `docker --version`
-- **Python 3.11+** — `python --version`
 - **make** (optional; on Windows use Git Bash/WSL, or run the raw commands)
+
+> You do **not** need to install Python yourself — `uv` downloads and manages the
+> right Python (3.11+) for you, based on `pyproject.toml`.
 
 ---
 
 ## 4. Run it, step by step
 
-### Step 1 — Python environment
+### Step 1 — Install dependencies
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-cp .env.example .env             # defaults already match the local stack
+uv sync                # creates .venv and installs everything from pyproject.toml
+cp .env.example .env   # defaults already match the local stack
 ```
+
+`uv sync` is reproducible: it writes a `uv.lock` so everyone gets identical
+versions. You never activate the venv by hand — prefix commands with `uv run`
+(the Makefile already does this for you).
 
 ### Step 2 — Sanity-check the parsing logic (no Docker needed)
 
 ```bash
-make test          # or: python -m pytest tests/
+make test          # or: uv run pytest tests/
 ```
 
 This runs against a saved sample API response (`tests/sample_response.json`),
@@ -124,7 +130,7 @@ Handy UIs once it's up:
 ### Step 4 — Ingest weather data
 
 ```bash
-make ingest        # or: python -m ingest.main
+make ingest        # or: uv run python -m ingest.main
 ```
 
 You'll see something like:
@@ -182,7 +188,7 @@ make clean         # stop AND delete all data (start fresh)
 ├── docker-compose.yml          # the local lake: MinIO + iceberg-rest + Trino
 ├── trino/catalog/iceberg.properties   # tells Trino about the "iceberg" catalog
 ├── Makefile                    # short commands (make up / ingest / test ...)
-├── requirements.txt            # Python deps
+├── pyproject.toml              # Python deps, managed by uv
 ├── .env.example                # config defaults (copy to .env)
 │
 ├── ingest/                     # the Extract + Load code

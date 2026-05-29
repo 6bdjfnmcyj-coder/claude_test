@@ -1,0 +1,29 @@
+# pyproject.toml
+# ==============
+# Project + dependency definition, managed by `uv` (https://docs.astral.sh/uv/).
+#
+# uv is a fast, all-in-one Python tool: it creates the virtual environment,
+# installs dependencies, and runs commands — no manual `venv`/`pip` steps.
+#
+# There is intentionally NO [build-system] section. That tells uv this is an
+# "application" project (not a library to publish), so it just manages deps and
+# won't try to build/install the `ingest` package itself. We run our code as
+# `uv run python -m ingest.main`, which works because the project root is on the
+# Python path.
+
+[project]
+name = "weather-iceberg-dbt"
+version = "0.1.0"
+description = "Beginner-friendly hourly weather pipeline: Open-Meteo -> Iceberg -> dbt"
+requires-python = ">=3.11"
+dependencies = [
+    "requests>=2.31",         # HTTP calls to Open-Meteo
+    "pyiceberg[s3fs]>=0.8.0", # read/write Iceberg tables from Python
+    "pyarrow>=15.0",          # in-memory columnar tables pyiceberg writes
+]
+
+# Dev-only tools (installed by `uv sync`, excluded from a production install).
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+]

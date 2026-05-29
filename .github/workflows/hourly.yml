@@ -29,16 +29,16 @@ jobs:
       - name: Check out the repo
         uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - name: Set up uv (also installs the right Python)
+        uses: astral-sh/setup-uv@v5
         with:
-          python-version: "3.11"
+          enable-cache: true
 
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        run: uv sync
 
       - name: Run tests (fast sanity check)
-        run: python -m pytest tests/ -q
+        run: uv run pytest tests/ -q
 
       # --- Real ingestion: enable once storage lives in the cloud (AWS) ---
       # Provide these as GitHub repository "Secrets" (Settings -> Secrets):
@@ -50,4 +50,4 @@ jobs:
       #     S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
       #     AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
       #     AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-      #   run: python -m ingest.main
+      #   run: uv run python -m ingest.main
