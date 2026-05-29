@@ -1,0 +1,81 @@
+# docker-compose.yml
+# ==================
+# Three small services that together give you a *local* data lake that behaves
+# like AWS, so you can learn for free:
+#
+#   minio         -> S3-compatible object storage  (stands in for AWS S3)
+#   iceberg-rest  -> the Iceberg catalog            (stands in for AWS Glue)
+#   trino         -> the SQL engine dbt talks to    (stands in for AWS Athena)
+#
+# Start everything with:   make up      (or: docker compose up -d)
+# Stop with:               make down
+#
+# When you later move to AWS you delete this file and repoint config at
+# S3 + Glue + Athena. The Python and dbt code barely changes.
+
+services:
+  # ---- S3-compatible object storage --------------------------------------
+  minio:
+    image: minio/minio:latest
+    container_name: weather-minio
+    ports:
+      - "9000:9000"   # S3 API
+      - "9001:9001"   # web console at http://localhost:9001 (admin/password)
+    environment:
+      MINIO_ROOT_USER: admin
+      MINIO_ROOT_PASSWORD: password
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ---- One-shot helper that creates the "warehouse" bucket ----------------
+  create-bucket:
+    image: minio/mc:latest
+    container_name: weather-create-bucket
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 admin password &&
+      mc mb --ignore-existing local/warehouse &&
+      echo 'bucket warehouse ready';
+      "
+
+  # ---- Iceberg REST catalog (remembers where each table lives) -----------
+  iceberg-rest:
+    image: tabulario/iceberg-rest:1.6.0
+    container_name: weather-iceberg-rest
+    ports:
+      - "8181:8181"
+    depends_on:
+      create-bucket:
+        condition: service_completed_successfully
+    environment:
+      AWS_ACCESS_KEY_ID: admin
+      AWS_SECRET_ACCESS_KEY: password
+      AWS_REGION: us-east-1
+      CATALOG_WAREHOUSE: s3://warehouse/
+      CATALOG_IO__IMPL: org.apache.iceberg.aws.s3.S3FileIO
+      CATALOG_S3_ENDPOINT: http://minio:9000
+      CATALOG_S3_PATH__STYLE__ACCESS: "true"
+
+  # ---- Trino: the SQL query engine ---------------------------------------
+  trino:
+    image: trinodb/trino:468
+    container_name: weather-trino
+    ports:
+      - "8080:8080"   # Trino UI + JDBC/HTTP at http://localhost:8080
+    depends_on:
+      - iceberg-rest
+    volumes:
+      # Mount our catalog definition so Trino knows about the "iceberg" catalog.
+      - ./trino/catalog:/etc/trino/catalog
+
+volumes:
+  minio-data:

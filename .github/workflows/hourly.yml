@@ -1,0 +1,53 @@
+# .github/workflows/hourly.yml
+# ============================
+# Phase 2 placeholder: an hourly scheduled GitHub Actions workflow.
+#
+# IMPORTANT — read before enabling:
+# The local Docker stack (MinIO + Trino) lives on YOUR machine and is NOT
+# reachable from GitHub's servers. So this scheduled job can only do useful
+# ingestion once you've moved storage to a cloud target the runner can reach
+# (e.g. AWS S3 + Glue). Until then, treat this file as a learning reference and
+# leave the real fetch+load step commented out.
+#
+# How GitHub cron works:
+#   - `schedule` uses UTC and the standard 5-field cron syntax.
+#   - "0 * * * *" means "at minute 0 of every hour".
+#   - GitHub may delay scheduled runs under load; it is best-effort, not exact.
+#   - You can also trigger it by hand from the Actions tab (workflow_dispatch).
+
+name: hourly-weather-ingest
+
+on:
+  schedule:
+    - cron: "0 * * * *"   # top of every hour, UTC
+  workflow_dispatch: {}    # manual "Run workflow" button
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run tests (fast sanity check)
+        run: python -m pytest tests/ -q
+
+      # --- Real ingestion: enable once storage lives in the cloud (AWS) ---
+      # Provide these as GitHub repository "Secrets" (Settings -> Secrets):
+      #   ICEBERG_REST_URI, S3_ENDPOINT, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
+      #
+      # - name: Ingest hourly weather
+      #   env:
+      #     ICEBERG_REST_URI: ${{ secrets.ICEBERG_REST_URI }}
+      #     S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
+      #     AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      #     AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      #   run: python -m ingest.main
